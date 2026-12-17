@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestor de Archivos y Descargas</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 0 16px;
+      color: #1f2937;
+    }
+    .card {
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 20px;
+      margin-top: 20px;
+      background: #f9fafb;
+    }
+    button, .btn {
+      padding: 8px 14px;
+      font-size: 14px;
+      border: none;
+      border-radius: 6px;
+      background: #111827;
+      color: #fff;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    li:last-child { border-bottom: none; }
+    .meta { font-size: 13px; color: #6b7280; }
+    .note { font-size: 13px; color: #4b5563; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Centro de Subida y Descarga de Archivos</h1>
+  <p>Sube cualquier tipo de archivo (máximo 20 MB) y descárgalo desde la lista.</p>
+
+  <div class="card">
+    <form id="uploadForm">
+      <input type="file" id="fileInput" required />
+      <button type="submit">Subir archivo</button>
+    </form>
+    <p id="status" class="note"></p>
+  </div>
+
+  <div class="card">
+    <h3>Archivos disponibles</h3>
+    <ul id="fileList">
+      <li class="meta">Cargando archivos...</li>
+    </ul>
+  </div>
+
+  <p class="note">
+    Aviso: En el plan gratuito de Render, los archivos subidos son temporales y se borrarán cuando el servidor se reinicie.
+  </p>
+
+  <script>
+    const form = document.getElementById("uploadForm");
+    const fileInput = document.getElementById("fileInput");
+    const statusText = document.getElementById("status");
+    const fileList = document.getElementById("fileList");
+
+    async function loadFiles() {
+      try {
+        const res = await fetch("/api/files");
+        const data = await res.json();
+        if (!data.ok || data.files.length === 0) {
+          fileList.innerHTML = `<li class="meta">Todavía no hay archivos subidos.</li>`;
+          return;
+        }
+        fileList.innerHTML = data.files
+          .map(
+            (f) => `
+            <li>
+              <div>
+                <strong>${f.displayName}</strong>
+                <div class="meta">${f.sizeKB} KB</div>
+              </div>
+              <a class="btn" href="/api/download/${encodeURIComponent(f.filename)}">Descargar</a>
+            </li>`
+          )
+          .join("");
+      } catch {
+        fileList.innerHTML = `<li class="meta">Error al cargar la lista.</li>`;
+      }
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!fileInput.files.length) return;
+
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+
+      statusText.textContent = "Subiendo archivo...";
+      try {
+        const res = await fetch("/api/upload", { method: "POST", body: formData });
+        const data = await res.json();
+        if (!data.ok) {
+          statusText.textContent = `Error: ${data.error}`;
+          return;
+        }
+        statusText.textContent = "¡Archivo subido con éxito!";
+        fileInput.value = "";
+        loadFiles();
+      } catch {
+        statusText.textContent = "Error de conexión al subir el archivo.";
+      }
+    });
+
+    loadFiles();
+  </script>
+</body>
+</html>
